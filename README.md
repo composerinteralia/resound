@@ -201,6 +201,7 @@ ruby examples/study.rb            # A simple instrument definition and score
 ruby examples/live.rb             # Plays notes directly with Instrument#play
 ruby examples/composition.rb      # A larger composition
 ruby examples/hbd.rb              # A familiar tune
+ruby examples/daisy.rb            # A computer sings "Daisy Bell", after Max Mathews
 ruby examples/noise.rb            # A piece with a few sections
 ruby examples/shared_effects.rb   # Selective reverb and delay sends
 ```
