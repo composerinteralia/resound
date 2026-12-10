@@ -208,4 +208,20 @@ class ScoreTest < Minitest::Test
     assert_match(/note\.pitch is only known when the note plays/, error.message)
     assert_match(/structural:/, error.message)
   end
+
+  def test_runner_chooses_output_and_mode_from_the_command_line
+    default = Csound::Runner.new(@score, argv: [], program: "examples/piece.rb")
+    assert_equal ["piece.wav", false, false], [default.output, default.play?, default.verbose?]
+
+    given = Csound::Runner.new(@score, path: "named.wav", argv: ["--verbose"], program: "piece.rb")
+    assert_equal ["named.wav", true], [given.output, given.verbose?]
+
+    overridden = Csound::Runner.new(@score, path: "named.wav", argv: ["-o", "take2.wav", "--play"], program: "piece.rb")
+    assert_equal ["take2.wav", true], [overridden.output, overridden.play?]
+
+    _, stderr = capture_subprocess_io do
+      assert_raises(SystemExit) { Csound::Runner.new(@score, argv: ["--plya"], program: "piece.rb") }
+    end
+    assert_match(/invalid option: --plya/, stderr)
+  end
 end

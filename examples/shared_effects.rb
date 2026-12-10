@@ -53,8 +53,4 @@ end
 score.note(Reverb, at: 0, duration: 12.23)
 score.note(Delay, at: 0, duration: 11.23)
 
-if ARGV.include?("--play")
-  score.play(verbose: ARGV.include?("--verbose"))
-else
-  puts score.render(File.expand_path("../shared_effects.wav", __dir__), verbose: ARGV.include?("--verbose"))
-end
+score.run

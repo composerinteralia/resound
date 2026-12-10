@@ -633,9 +633,4 @@ score.section do |section|
   stroke(section, 4,  at: 60.72, duration: 2.80, vowel: OO, dynamic: 0.065, position: 0.50)
 end
 
-verbose = ARGV.include?("--verbose")
-if ARGV.include?("--play")
-  score.play(verbose:)
-else
-  puts score.render(File.expand_path("../combinatorial_masses.wav", __dir__), verbose:)
-end
+score.run

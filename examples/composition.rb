@@ -364,9 +364,4 @@ score.section do |s|
   end
 end
 
-verbose = ARGV.include?("--verbose")
-if ARGV.include?("--play")
-  score.play(verbose:)
-else
-  puts score.render(File.expand_path("../composition.wav", __dir__), verbose:)
-end
+score.run

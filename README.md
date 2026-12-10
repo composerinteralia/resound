@@ -50,6 +50,7 @@ score.note(Sine, at: 1, duration: 2, pitch: 8.04, amplitude: 0.08)
 
 score.render("study.wav")
 # Or: score.play
+# Or: score.run, which renders or plays depending on the command line
 ```
 
 Without a tempo map, start times and durations are in seconds. Every other
@@ -190,8 +191,10 @@ number (`tremolando_1`), one for each shape the instrument is compiled for.
 
 ## Examples
 
-Run with `--play` to play instead of outputting to a file, and `--verbose` to
-see what's playing.
+Each example ends with `score.run`, which renders a WAV named after the
+script into the current directory. Pass `--play` to play it through your
+audio device instead, `-o PATH` to render somewhere else, and `--verbose`
+to see what's playing (`--help` lists these).
 
 ```sh
 ruby examples/study.rb            # A simple instrument definition and score

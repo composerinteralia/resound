@@ -151,8 +151,4 @@ score.note(Tremolo, at: 22, duration: 1.5, amplitude: 0.4, pitch: 7.07)
 score.note(Tremolando, at: 23, duration: 2, amplitude: 0.4, pitches: [8.00, 9.00])
 score.note(Buzzy, at: 23, duration: 2.2, amplitude: 0.3, pitch: 5.00, pan_start: 0.5, pan_end: 0.5)
 
-if ARGV.include?("--play")
-  score.play(verbose: ARGV.include?("--verbose"))
-else
-  puts score.render(File.expand_path("../hbd.wav", __dir__), verbose: ARGV.include?("--verbose"))
-end
+score.run

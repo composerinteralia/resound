@@ -149,8 +149,4 @@ score.section do
   note(LongStrings, at: 4, duration: 4, pitch: 5.11)
 end
 
-if ARGV.include?("--play")
-  score.play(verbose: ARGV.include?("--verbose"))
-else
-  puts score.render(File.expand_path("../noise.wav", __dir__), verbose: ARGV.include?("--verbose"))
-end
+score.run

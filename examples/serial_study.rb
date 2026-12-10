@@ -161,9 +161,4 @@ score.note(Tick, at: 7.40, duration: 0.70, register: LOW,      **EE, dynamic: P)
 score.note(Tick, at: 8.00, duration: 1.25, register: LOW_MID,  **EE, dynamic: F)   # E
 score.note(Tick, at: 9.60, duration: 0.85, register: LOW,      **EE, dynamic: MP)  # C
 
-verbose = ARGV.include?("--verbose")
-if ARGV.include?("--play")
-  score.play(verbose:)
-else
-  puts score.render(File.expand_path("../serial_study.wav", __dir__), verbose:)
-end
+score.run

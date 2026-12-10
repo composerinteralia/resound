@@ -17,9 +17,4 @@ score.note(Bell, at: 1.8, duration: 0.6, frequency: 897, ratio: 3.5, amplitude: 
 score.note(Bell, at: 2.1, duration: 0.6, frequency: 743, ratio: 2.5, amplitude: 0.04)
 score.note(Bell, at: 3.1, duration: 3, frequency: 61.4, ratio: 1.07, amplitude: 0.15)
 
-verbose = ARGV.include?("--verbose")
-if ARGV.include?("--play")
-  score.play(verbose:)
-else
-  puts score.render(File.expand_path("../study.wav", __dir__), verbose:)
-end
+score.run

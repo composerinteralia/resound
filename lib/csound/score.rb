@@ -83,6 +83,11 @@ module Csound
       nil
     end
 
+    # Renders or plays depending on the command line; see Runner.
+    def run(path = nil, argv: ARGV)
+      Runner.new(self, path:, argv:).run
+    end
+
     private
 
     # When to start a note so it lands on the same sample as in a CSD. Csound
