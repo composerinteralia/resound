@@ -1,0 +1,30 @@
+#!/usr/bin/env ruby
+ROOT = File.expand_path("..", __dir__)
+Dir.chdir(ROOT)
+
+def run!(*command)
+  abort "Command failed: #{command.join(' ')}" unless system(*command, chdir: ROOT)
+end
+
+run!("bundle", "install")
+require "bundler/setup"
+require_relative "../lib/csound"
+
+begin
+  Csound::Native.load
+rescue Csound::Error => error
+  abort error.message if ENV.key?("CSOUND_LIBRARY")
+
+  unless RUBY_PLATFORM.include?("darwin")
+    abort "#{error.message}\nInstall Csound 7 using your system package manager, then rerun bin/setup."
+  end
+
+  unless system("brew", "--version", out: File::NULL, err: File::NULL)
+    abort "Install Homebrew (https://brew.sh) or Csound 7, then rerun bin/setup."
+  end
+
+  run!("brew", "install", "csound")
+end
+
+Csound::Native.load
+puts "Csound 7 is ready."

@@ -1,0 +1,148 @@
+require "tmpdir"
+require_relative "test_helper"
+
+class ScoreTest < Minitest::Test
+  def setup
+    @instrument = TONE
+    @score = Csound::Score.new
+  end
+
+  def test_keeps_explicit_note_parameters_and_reports_duration
+    @score.note(@instrument, at: 2, duration: 0.5, frequency: 880, amplitude: 0.2)
+    @score.note(@instrument, at: 0, duration: 1, frequency: 440, amplitude: 0.1)
+
+    assert_equal [[2.0, 0.5, 880.0, 0.2], [0.0, 1.0, 440.0, 0.1]],
+      @score.map { |note| [note.at, note.duration, note[:frequency], note[:amplitude]] }
+    assert_equal 2.5, @score.duration
+  end
+
+  def test_empty_scores_fail_before_creating_output
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "empty.wav")
+      error = assert_raises(ArgumentError) { @score.render(path) }
+      assert_match(/at least one note/, error.message)
+      refute File.exist?(path)
+    end
+  end
+
+  def test_rejects_invalid_note_parameters_without_adding_a_note
+    invalid = [
+      { at: -1 }, { duration: 0 }, { duration: -1 }, { at: Float::NAN },
+      { duration: Float::INFINITY }, { frequency: "440\ni 1 0 1" },
+      { amplitude: Complex(1, 1) }, { frequency: nil },
+      { at: Float::MAX, duration: Float::MAX }
+    ]
+
+    invalid.each do |overrides|
+      parameters = { at: 0, duration: 1, frequency: 440, amplitude: 0.1 }.merge(overrides)
+      assert_raises(ArgumentError, overrides.inspect) { @score.note(@instrument, **parameters) }
+    end
+
+    assert_equal 0, @score.count
+  end
+
+  def test_rejects_an_invalid_instrument
+    assert_raises(ArgumentError) do
+      @score.note("sine", at: 0, duration: 1, frequency: 440)
+    end
+  end
+
+  def test_rejects_unknown_and_missing_parameters
+    error = assert_raises(ArgumentError) { @score.note(@instrument, at: 0, duration: 1, frequency: 440, volume: 1) }
+    assert_match(/volume/, error.message)
+    error = assert_raises(ArgumentError) { @score.note(@instrument, at: 0, duration: 1) }
+    assert_match(/frequency/, error.message)
+  end
+
+  def test_sections_start_where_the_previous_section_ends
+    @score.note(@instrument, at: 1, duration: 2, frequency: 440)
+    @score.section do |section|
+      section.note(@instrument, at: 0.5, duration: 1, frequency: 440)
+    end
+    @score.note(@instrument, at: 0, duration: 1, frequency: 440)
+
+    assert_equal [1.0, 3.5, 0.0], @score.map(&:at)
+  end
+
+  def test_tempo_map_converts_beats_and_note_durations_to_seconds
+    score = Csound::Score.new
+    score.tempo(0 => 100, 12 => 100, 18 => 40, 19 => 100)
+    score.note(TONE, at: 12, duration: 6, frequency: 440)
+    score.note(TONE, at: 18, duration: 1, frequency: 440)
+    score.note(TONE, at: 19, duration: 1, frequency: 440)
+
+    notes = score.to_a
+    assert_in_delta 7.2, notes[0].at, 1e-12
+    assert_in_delta 6.3, notes[0].duration, 1e-12
+    assert_in_delta 13.5, notes[1].at, 1e-12
+    assert_in_delta 1.05, notes[1].duration, 1e-12
+    assert_in_delta 14.55, notes[2].at, 1e-12
+    assert_in_delta 0.6, notes[2].duration, 1e-12
+  end
+
+  def test_tempo_map_requires_ordered_points_starting_at_zero
+    [
+      { 1 => 100 }, { 0 => 100, 12 => 0 }, { 0 => 100, 12 => 90, 8 => 80 }
+    ].each do |points|
+      assert_raises(ArgumentError) { Csound::Score.new.tempo(points) }
+    end
+  end
+
+  def test_tempo_map_and_sections_cannot_be_combined
+    @score.tempo(120)
+    error = assert_raises(ArgumentError) do
+      @score.section { |section| section.note(@instrument, at: 0, duration: 1, frequency: 440) }
+    end
+    assert_match(/cannot be combined with a tempo map/, error.message)
+    @score.note(@instrument, at: 0, duration: 1, frequency: 440)
+    assert_equal 0, @score.first.at
+    assert_equal 0.5, @score.first.duration
+  end
+
+  def test_notes_share_a_definition_unless_their_shape_or_structural_values_differ
+    table = @score.table(16_384, 10, 1)
+    instrument = Csound::Instrument.new(:test, :pitch, reverb: nil, voices: 1, structural: [:voices]) do |note|
+      signal = oscil(0.1 / note.voices, Csound.pch(note.pitch), table)
+      signal = nreverb(signal, note.duration, 0) if note.reverb
+      out signal, signal
+    end
+    note = ->(**values) { @score.note(instrument, at: 0, duration: 1, **values).to_a.last }
+
+    dry = note.(pitch: 8.09)
+    assert_same dry.definition, note.(pitch: 7.00).definition
+    assert_includes dry.definition.body, "cps2pch p4, 12.0"
+    assert_equal [table], dry.definition.tables
+    refute_includes dry.definition.body, "nreverb"
+
+    wet = note.(pitch: 8.09, reverb: 0.3)
+    assert_same wet.definition, note.(pitch: 8.00, reverb: 0.5).definition
+    assert_match(/nreverb a\d+, p3, 0\.0/, wet.definition.body)
+    assert_equal [8.09], wet.fields
+
+    duet = note.(pitch: 8.09, voices: 2)
+    refute_same dry.definition, duet.definition
+    assert_includes duet.definition.body, "oscil 0.05, "
+  end
+
+  def test_sends_only_the_values_an_instrument_uses
+    instrument = Csound::Instrument.new(:test, :formants, :amplitude) do |note|
+      source = opcode(:rand, note.amplitude)
+      out note.formants.first(2).map { |formant| reson(source, formant, 10) }.reduce(:+)
+    end
+    note = @score.note(instrument, at: 0, duration: 1, formants: [100, 200, 300], amplitude: 0.5).to_a.last
+
+    assert_equal [0.5, 100.0, 200.0], note.fields
+    assert_includes note.definition.body, "rand p4"
+    assert_includes note.definition.body, "reson a1, p5, 10.0"
+  end
+
+  def test_ruby_cannot_compare_values_that_are_sent_to_csound
+    instrument = Csound::Instrument.new(:test, :pitch) do |note|
+      out oscil(0.1, note.pitch > 9 ? 880 : 440, 0)
+    end
+
+    error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1, pitch: 8) }
+    assert_match(/note\.pitch is only known when the note plays/, error.message)
+    assert_match(/structural:/, error.message)
+  end
+end
