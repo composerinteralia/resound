@@ -52,7 +52,7 @@ end
 # decides which partials get built, so those instruments list it in
 # `structural:`.
 def pluck(note, bandwidths)
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.05, 1, note.sounding - 0.05, 0, note.duration - note.sounding, 0)
   excitation = noise(note.amplitude)
   partials = [1, 2, 1.1, 4, 5, 4.5, 6, 7].each_with_index.map do |divisor, index|
@@ -75,7 +75,7 @@ end
 
 # Instrument 1
 Tremolando = Csound::Instrument.new(:tremolando, :amplitude, :pitches, :pan, :tremolo, :waveform, :formants) do |note|
-  low, high = note.pitches.map { |pitch| Csound.pch(pitch) }
+  low, high = note.pitches.map { |pitch| pch(pitch) }
   centre = (low + high) / 2
   tremolo = oscil(1, note.tremolo / 2, TREMOLANDO_ENVELOPE, 0.5, rate: :control)
   tremolo2 = oscil(1, note.tremolo / 2, TREMOLANDO_ENVELOPE, rate: :control)
@@ -92,7 +92,7 @@ end
 
 # Instrument 2
 Tremolo = Csound::Instrument.new(:tremolo, :amplitude, :pitch, :pan, :tremolo, :waveform, :formants) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   tremolo = oscil(1, note.tremolo, TREMOLO_ENVELOPE, rate: :control)
   envelope = linen(note.amplitude / 4, 0.05, note.duration, 0.05)
 
@@ -118,7 +118,7 @@ end
 
 # Instrument 5
 Strings = Csound::Instrument.new(:strings, :sounding, :amplitude, :pitch, :pan, :harmonics, reverb: nil) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   s = note.sounding
   band = expseg(10, s * 0.2, frequency * 4, s * 0.4, frequency * 4, s * 0.2, frequency, s * 0.2, 10,
     note.duration - s, 0.00001)
@@ -131,7 +131,7 @@ end
 
 # Instrument 6
 Other = Csound::Instrument.new(:other, :sounding, :amplitude, :pitch, :pan, :harmonics, :formants, reverb: nil) do |note|
-  source = buzz(0.4, Csound.pch(note.pitch), note.harmonics, SINE)
+  source = buzz(0.4, pch(note.pitch), note.harmonics, SINE)
   mix = note.formants.map { |formant| reson(source, formant, 10) }.reduce(:+)
   sound = balance(mix, source) * swell(note)
   finish(note, sound, pan_line(note.pan, note.sounding))
@@ -140,7 +140,7 @@ end
 # Instrument 7
 HarshBuzz = Csound::Instrument.new(:harsh_buzz, :sounding, :amplitude, :pitch, :pan, reverb: nil) do |note|
   envelope = oscil1(0, 1, note.sounding, HARSH_ENVELOPE)
-  sound = oscil(note.amplitude * envelope, Csound.pch(note.pitch), HARSH_WAVE)
+  sound = oscil(note.amplitude * envelope, pch(note.pitch), HARSH_WAVE)
   finish(note, sound / 3, pan_line(note.pan, note.sounding), reverb_source: sound)
 end
 
@@ -148,7 +148,7 @@ end
 Buzzy = Csound::Instrument.new(:buzzy, :sounding, :amplitude, :pitch, :pan, reverb: nil) do |note|
   s = note.sounding
   band = expseg(900, s * 0.4, 30_000, s * 0.3, 5000, s * 0.3, 0.0001, note.duration - s, 0.0001)
-  pulses = mpulse(note.amplitude, 1 / Csound.pch(note.pitch))
+  pulses = mpulse(note.amplitude, 1 / pch(note.pitch))
   sound = balance(reson(pulses, 22_050, band), pulses / 4)
   finish(note, sound, pan_line(note.pan, s))
 end

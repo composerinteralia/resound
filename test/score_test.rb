@@ -173,6 +173,32 @@ class ScoreTest < Minitest::Test
     assert_match(/unknown vco waveform/, error.message)
   end
 
+  def test_pch_converts_numeric_pitch_parameters_without_special_declarations
+    instrument = Csound::Instrument.new(:tone, :pitch) do |note|
+      out_all poscil(0.1, pch(note.pitch))
+    end
+    @score.note(instrument, at: 0, duration: 1, pitch: 8.061)
+    @score.note(instrument, at: 1, duration: 1, pitch: 8.01)
+    detuned, next_note = @score.to_a
+
+    assert_same detuned.definition, next_note.definition
+    assert_equal [8.061], detuned.fields
+    assert_equal [8.01], next_note.fields
+    assert_includes detuned.definition.body, "cps2pch p4, 12.0"
+  end
+
+  def test_pch_rejects_malformed_and_unrepresentable_note_names
+    instrument = Csound::Instrument.new(:tone, :pitch) do |note|
+      out_all poscil(0.1, pch(note.pitch))
+    end
+
+    ["H4", "A4+10", "C9999"].each do |pitch|
+      error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1, pitch:) }
+      assert_includes error.message, pitch.inspect
+    end
+    assert_equal 0, @score.count
+  end
+
   def test_ruby_cannot_compare_values_that_are_sent_to_csound
     instrument = Csound::Instrument.new(:test, :pitch) do |note|
       out oscil(0.1, note.pitch > 9 ? 880 : 440, 0)

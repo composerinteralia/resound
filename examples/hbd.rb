@@ -19,7 +19,7 @@ PIZZ_ENVELOPE = score.table(256, 5, 0.005, 2, 10, 26, 2, 128, 2.5, 100, 0.005)
 REVERB = Csound::Bus.new(:reverb)
 
 Tremolando = Csound::Instrument.new(:tremolando, :amplitude, :pitches) do |note|
-  low, high = note.pitches.map { |pitch| Csound.pch(pitch) }
+  low, high = note.pitches.map { |pitch| pch(pitch) }
   centre = (low + high) / 2
   tremolo_a = oscil(1, 7, TREMOLANDO_ENVELOPE, 0.5, rate: :control)
   tremolo_b = oscil(1, 7, TREMOLANDO_ENVELOPE, rate: :control)
@@ -31,7 +31,7 @@ Tremolando = Csound::Instrument.new(:tremolando, :amplitude, :pitches) do |note|
 end
 
 Tremolo = Csound::Instrument.new(:tremolo, :amplitude, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   tremolo = oscil(1, 14, TREMOLO_ENVELOPE, rate: :control)
   envelope = linen(note.amplitude, 0.05, note.duration, 0.05)
   sound = reson(oscil(tremolo, frequency, SINE), frequency, 4, 1) * envelope
@@ -39,7 +39,7 @@ Tremolo = Csound::Instrument.new(:tremolo, :amplitude, :pitch) do |note|
 end
 
 Pizz = Csound::Instrument.new(:pizz, :amplitude, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linen(1, 0.05, note.duration, note.duration - 0.05)
   excitation = noise(note.amplitude)
   partials = [
@@ -58,7 +58,7 @@ Pizz = Csound::Instrument.new(:pizz, :amplitude, :pitch) do |note|
 end
 
 Strings = Csound::Instrument.new(:strings, :amplitude, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(10, note.duration * 0.2, frequency * 4, note.duration * 0.6, frequency * 4,
     note.duration * 0.2, frequency)
   envelope = linen(note.amplitude / 4, note.duration * 0.4, note.duration, note.duration * 0.2)
@@ -70,7 +70,7 @@ Strings = Csound::Instrument.new(:strings, :amplitude, :pitch) do |note|
 end
 
 Buzzy = Csound::Instrument.new(:buzzy, :amplitude, :pitch, :pan_start, :pan_end, structural: [:pitch]) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   pan = line(note.pan_start, note.duration, note.pan_end)
   amplitudes = [1, 0, 0.07, 0.05, 0.06, 0.05, 0.02, 0.005, 0.005, 0.002, 0.001]
   envelopes = amplitudes.each_with_index.map do |amplitude, index|
@@ -91,7 +91,7 @@ Buzzy = Csound::Instrument.new(:buzzy, :amplitude, :pitch, :pan_start, :pan_end,
 end
 
 OtherBuzzy = Csound::Instrument.new(:other_buzzy, :amplitude, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(900, note.duration * 0.5, 30_000, note.duration * 0.5, 5000)
   source = mpulse(note.amplitude, 1 / frequency)
   sound = balance(reson(source, 22_050, band), source / 4)

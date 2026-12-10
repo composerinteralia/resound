@@ -13,8 +13,8 @@ TREMOLO_ENVELOPE = score.table(4097, 5, 0.001, 800, 0.001, 1200, 1, 96, 1, 1201,
 REVERB = Csound::Bus.new(:reverb)
 
 Tremolando = Csound::Instrument.new(:tremolando, :low_pitch, :high_pitch) do |note|
-  low = Csound.pch(note.low_pitch)
-  high = Csound.pch(note.high_pitch)
+  low = pch(note.low_pitch)
+  high = pch(note.high_pitch)
   centre = (low + high) / 2
   tremolo_a = oscil(1, 7, TREMOLANDO_ENVELOPE, 0.5, rate: :control)
   tremolo_b = oscil(1, 7, TREMOLANDO_ENVELOPE, rate: :control)
@@ -27,7 +27,7 @@ Tremolando = Csound::Instrument.new(:tremolando, :low_pitch, :high_pitch) do |no
 end
 
 Tremolo = Csound::Instrument.new(:tremolo, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   tremolo = oscil(0.8, 14, TREMOLO_ENVELOPE, rate: :control)
   envelope = linen(1, 0.05, note.duration, 0.05)
   sound = reson(oscil(tremolo, frequency, SINE), frequency, 4, 1) * envelope
@@ -35,7 +35,7 @@ Tremolo = Csound::Instrument.new(:tremolo, :pitch) do |note|
 end
 
 NoisyPizz = Csound::Instrument.new(:noisy_pizz, :pitch, :end_band) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(0.01, note.duration, note.end_band)
   envelope = linen(1, note.duration * 0.05, note.duration, note.duration * 0.07)
   source = noise(0.4)
@@ -48,7 +48,7 @@ NoisyPizz = Csound::Instrument.new(:noisy_pizz, :pitch, :end_band) do |note|
 end
 
 Strings = Csound::Instrument.new(:strings, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(10, note.duration, frequency * 4)
   envelope = linen(1, note.duration * 0.4, note.duration, 0.01)
   source = buzz(0.4, frequency, 20, SINE)
@@ -59,7 +59,7 @@ Strings = Csound::Instrument.new(:strings, :pitch) do |note|
 end
 
 BrighterStrings = Csound::Instrument.new(:brighter_strings, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(10, note.duration, frequency * 4)
   envelope = linen(1, note.duration * 0.4, note.duration, 0.01)
   source = buzz(0.4, frequency, 20, SINE)
@@ -69,7 +69,7 @@ BrighterStrings = Csound::Instrument.new(:brighter_strings, :pitch) do |note|
 end
 
 Pulse = Csound::Instrument.new(:pulse, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(900, note.duration * 0.5, 30_000, note.duration * 0.5, 5000)
   source = mpulse(0.4, 1 / frequency)
   sound = balance(reson(source, 22_050, band), source / 2)
@@ -77,7 +77,7 @@ Pulse = Csound::Instrument.new(:pulse, :pitch) do |note|
 end
 
 LongStrings = Csound::Instrument.new(:long_strings, :pitch) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   band = expseg(10, note.duration * 0.2, frequency * 4, note.duration * 0.6, frequency * 4,
     note.duration * 0.2, frequency)
   envelope = linen(1, note.duration * 0.4, note.duration, note.duration * 0.2)

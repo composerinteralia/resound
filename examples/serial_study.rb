@@ -15,7 +15,7 @@ PP, P, MP, MF, F = 0.05, 0.08, 0.12, 0.17, 0.24
 
 # Sawtooth and square through two formants, with a short noise chiff.
 Chord = Csound::Instrument.new(:chord, :pitch, :dynamic) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.008, 1, 0.05, 0.7, note.duration - 0.088, 0.6, 0.03, 0, rate: :audio)
   source = opcode(:vco2, 1, frequency) * 0.6 + opcode(:vco2, 1, frequency * 1.003, 10) * 0.4
   body = opcode(:butbp, source, 700, 300) + opcode(:butbp, source, 1_900, 600) * 0.7 +
@@ -27,7 +27,7 @@ end
 
 # Sawtooth through bassoon-like formants.
 Bassoon = Csound::Instrument.new(:bassoon, :pitch, :dynamic) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.03, 1, note.duration - 0.08, 0.85, 0.05, 0, rate: :audio)
   source = opcode(:vco2, 1, frequency)
   sound = (opcode(:butbp, source, 480, 160) + opcode(:butbp, source, 1_150, 300) * 0.5 +
@@ -37,7 +37,7 @@ end
 
 # Square and sawtooth through a low-pass filter, amplitude-modulated.
 Tremolo = Csound::Instrument.new(:tremolo, :pitch, :dynamic, rate: 11, depth: 0.45) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.02, 1, note.duration - 0.06, 1, 0.04, 0, rate: :audio)
   flutter = opcode(:lfo, note.depth, note.rate) + (1 - note.depth)
   source = opcode(:vco2, 1, frequency, 10) * 0.6 + opcode(:vco2, 1, frequency * 0.997) * 0.4
@@ -47,7 +47,7 @@ end
 
 # A narrow pulse with a resonant filter that closes as it decays.
 Pluck = Csound::Instrument.new(:pluck, :pitch, :dynamic) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = expseg(0.001, 0.002, 1, note.duration - 0.002, 0.003, rate: :audio)
   cutoff = expseg(frequency * 14, note.duration, frequency * 1.2)
   source = opcode(:vco2, 1, frequency, 2, 0.2)

@@ -38,15 +38,15 @@ The library is found via pkg-config. To use a specific library instead, set
 ```ruby
 require_relative "lib/csound"
 
-Sine = Csound::Instrument.new(:sine, :frequency, amplitude: 0.1) do |note|
+Sine = Csound::Instrument.new(:sine, :pitch, amplitude: 0.1) do |note|
   envelope = linen(note.amplitude, 0.005, note.duration, 0.005)
-  out_all opcode(:poscil, envelope, note.frequency)
+  out_all opcode(:poscil, envelope, pch(note.pitch))
 end
 
 score = Csound::Score.new
-score.note(Sine, at: 0, duration: 1, frequency: 440, amplitude: 0.15)
-score.note(Sine, at: 1, duration: 2, frequency: 523.25, amplitude: 0.10)
-score.note(Sine, at: 1, duration: 2, frequency: 659.25, amplitude: 0.08)
+score.note(Sine, at: 0, duration: 1, pitch: "A", amplitude: 0.15)
+score.note(Sine, at: 1, duration: 2, pitch: "F#4+10c", amplitude: 0.10)
+score.note(Sine, at: 1, duration: 2, pitch: 8.04, amplitude: 0.08)
 
 score.render("study.wav")
 # Or: score.play
@@ -83,7 +83,7 @@ SINE = score.table(16_384, 10, 1)      # like `f 1 0 16384 10 1`
 Pluck = Csound::Instrument.new(:pluck, :pitch, :amplitude, reverb: nil, voices: 1,
   structural: [:voices]) do |note|
   envelope = linseg(0, 0.01, 1, note.duration - 0.01, 0)
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   voices = (1..note.voices).map { |voice| oscil(note.amplitude / note.voices, frequency * voice, SINE) }
   sound = voices.reduce(:+) * envelope
   sound = sound + nreverb(sound, note.reverb, 0.5) * 0.3 if note.reverb
@@ -120,9 +120,14 @@ Opcodes available by name: `line`, `linseg`, `expseg`, `linen`, `oscil`,
 `:audio`, `:control`, or `:init`. Finish with `out` (one signal per channel)
 or `out_all` (one signal to every channel).
 
-`Csound.pch(8.09)` converts octave.pitch-class notation to Hz exactly as
-`cps2pch(pch, 12)` does, and uses `cps2pch` itself on a placeholder. Tables are created with
-`score.table(size, gen, *arguments)`, the equivalent of an `f` statement.
+Inside an instrument, `pch(note.pitch)` converts either Csound's numeric
+octave.pitch-class notation (`8.01`, `8.061`) or a note name to Hz. It is
+shorthand for `Csound.pch`. Numeric conversion uses `cps2pch(pch, 12)`; offsets.
+Note names use A4 = 440 Hz, default to octave 4, and accept sharps, flats, and
+signed cents offsets, such as `"F#4+10c"` or `"Bb3-7.5c"`.
+
+Tables are created with `score.table(size, gen, *arguments)`, the
+equivalent of an `f` statement.
 
 For a shared effect, `Csound::Bus` passes audio between instruments:
 
@@ -156,8 +161,8 @@ irb -Ilib -rcsound
 
 ```ruby
 # With Sine defined as above:
-Sine.play(frequency: 440, amplitude: 0.1, duration: 2)
-Sine.play(frequency: 660, amplitude: 0.05, duration: 1, at: 0.5)  # 0.5 s from now
+Sine.play(pitch: "A", amplitude: 0.1, duration: 2)
+Sine.play(pitch: 8.09, amplitude: 0.05, duration: 1, at: 0.5)  # 0.5 s from now
 ```
 
 `Instrument#play` returns immediately, so the prompt stays usable and notes

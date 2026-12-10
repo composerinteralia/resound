@@ -132,6 +132,31 @@ class RenderingTest < Minitest::Test
     engine&.close
   end
 
+  def test_pch_renders_note_names_and_csound_pitches_in_the_same_score
+    instrument = Csound::Instrument.new(:sine, :pitch) do |note|
+      out_all poscil(0.1, pch(note.pitch))
+    end
+    score = Csound::Score.new
+    ["A", 8.09, "F#4+10c", 8.061, "Bb3-7.5c"].each_with_index do |pitch, index|
+      score.note(instrument, at: index, duration: 1, pitch:)
+    end
+
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "pitches.wav")
+      score.render(path)
+      rate, samples = read_wave(path)
+      [440, 440, 372.138, 372.138, 232.074].each_with_index do |expected, index|
+        assert_in_delta expected, frequency(samples.slice(index * rate, rate), rate), 1
+      end
+    end
+  end
+
+  def test_named_pitches_preserve_fractional_cents_and_accidentals
+    assert_in_delta 440 * 2.0**(-2.9 / 12), Csound.pch("F#4+10c"), 1e-10
+    assert_equal Csound.pch("F#4+10c"), Csound.pch("Gb4+10c")
+    assert_in_delta 440 * 2.0**(-11.075 / 12), Csound.pch("Bb3-7.5c"), 1e-10
+  end
+
   def test_stereo_output_pans_each_channel
     table = Csound::Table.new(16_384, 10, 1)
     panned = Csound::Instrument.new(:panned, :position) do |note|

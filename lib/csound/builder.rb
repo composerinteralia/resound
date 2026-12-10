@@ -118,6 +118,8 @@ module Csound
     def min(*values) = opcode(:min, *values, rate: rate_of(values))
     def max(*values) = opcode(:max, *values, rate: rate_of(values))
 
+    def pch(value) = Csound.pch(value)
+
     def expression(left, operator, right)
       rate = rate_of([left, right])
       result = Signal.new(self, "#{Signal::RATES.fetch(rate)}#{@count += 1}", rate)

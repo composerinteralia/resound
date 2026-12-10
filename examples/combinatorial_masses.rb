@@ -21,7 +21,7 @@ SAW, SQUARE, PULSE = :saw, :square, :pulse
 # directly. Its pitch wavers slightly so the mass never settles into a chord.
 # It holds its level, then fades out over `fade` seconds.
 MassTone = Csound::Instrument.new(:mass_tone, :pitch, :dynamic, wave: SAW, fade: 0.4, structural: [:wave]) do |note|
-  frequency = Csound.pch(note.pitch) * (jitter(0.004, 0.5, 2, rate: :control) + 1)
+  frequency = pch(note.pitch) * (jitter(0.004, 0.5, 2, rate: :control) + 1)
   envelope = envelope(note.duration, attack: 0.015, decay: 0.105, sustain: 0.6, release: note.fade)
   sound = vco(1, frequency, waveform: note.wave, pulse_width: 0.15) * envelope * note.dynamic
   send_to MOUTH, sound
@@ -70,7 +70,7 @@ TEe = Csound::Instrument.new(:t_ee) do |note|
 end
 
 Buzz = Csound::Instrument.new(:buzz, :pitch, :dynamic, position: 0.5) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   source = vco(1, frequency, waveform: SQUARE) * 0.6 + vco(1, frequency * 0.998, waveform: SQUARE) * 0.4
   body = ladder(source, min(frequency * 6, 12_000), 0.3)
   shape = envelope(note.duration, attack: 0.015, decay: 0.105, sustain: 0.6, release: 0.04)
@@ -85,7 +85,7 @@ end
 Emerge = Csound::Instrument.new(:emerge, :pitch, :dynamic, :emerge,
   wave: SAW, fade: 0.15, beat: 0.3, sweep: 6, position: 0.5, structural: [:wave]) do |note|
   waver = linseg(0.004, note.emerge, 0.0005, note.duration - note.emerge, 0.0005)
-  base = Csound.pch(note.pitch)
+  base = pch(note.pitch)
   frequency = base * (jitter(1, 0.5, 2, rate: :control) * waver + 1)
   rest = note.duration - note.emerge
   envelope = linseg(0, 0.015, 1, 0.105, 0.6, note.emerge - 0.12, 0.6,
@@ -101,7 +101,7 @@ Emerge = Csound::Instrument.new(:emerge, :pitch, :dynamic, :emerge,
 end
 
 Bassoon = Csound::Instrument.new(:bassoon, :pitch, :dynamic, position: 0.4, tremolo: 0, speed: 14, fade: 0.06) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.025, 1, note.duration - 0.025 - note.fade, 0.8, note.fade, 0, rate: :audio)
   source = vco(1, frequency)
   body = bandpass(source, 480, 160) + bandpass(source, 1_150, 300) * 0.5 + lowpass(source, 900) * 0.4
@@ -110,7 +110,7 @@ Bassoon = Csound::Instrument.new(:bassoon, :pitch, :dynamic, position: 0.4, trem
 end
 
 Pluck = Csound::Instrument.new(:pluck, :pitch, :dynamic, position: 0.6) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = expseg(0.001, 0.004, 1, note.duration - 0.004, 0.001, rate: :audio)
   cutoff = expseg(min(frequency * 14, 14_000), note.duration, frequency * 1.2)
   source = vco(1, frequency, waveform: PULSE, pulse_width: 0.2)
@@ -119,7 +119,7 @@ Pluck = Csound::Instrument.new(:pluck, :pitch, :dynamic, position: 0.6) do |note
 end
 
 Flutter = Csound::Instrument.new(:flutter, :pitch, :dynamic, :speed, position: 0.5, fade: 0.055) do |note|
-  frequency = Csound.pch(note.pitch)
+  frequency = pch(note.pitch)
   envelope = linseg(0, 0.018, 1, note.duration - 0.018 - note.fade, 0.8, note.fade, 0, rate: :audio)
   flutter = lfo(0.4, linseg(note.speed, note.duration, note.speed * 1.35)) + 0.6
   source = vco(1, frequency, waveform: SQUARE) * 0.6 + vco(1, frequency * 0.997) * 0.4
