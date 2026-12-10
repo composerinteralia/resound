@@ -46,13 +46,17 @@ module Csound
     # Like Csound's `s` statement: times inside the block are measured from
     # the end of everything written so far. As in Csound, the new section
     # starts on the first control cycle (ksmps boundary) after that end.
-    def section
+    def section(&block)
       previous = @offset
       raise ArgumentError, "score sections cannot be combined with a tempo map yet" if @tempo
 
       ksmps, sample_rate = @settings.values_at(:ksmps, :sample_rate)
       @offset = ((duration * sample_rate / ksmps).ceil * ksmps).fdiv(sample_rate)
-      yield self
+      if block&.arity == 0
+        instance_exec(&block)
+      else
+        yield self
+      end
       self
     ensure
       @offset = previous

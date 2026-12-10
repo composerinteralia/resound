@@ -14,22 +14,16 @@ score = Csound::Score.new(sample_rate: 44_100, ksmps: 10, channels: 2)
 
 PP, P, MP, MF = 0.05, 0.08, 0.12, 0.17
 
-# Every sustained sound: a clear attack, a quick settle to a softer level,
-# then that level held until a brief release at the very end.
-HOLD = ->(builder, duration) do
-  builder.linseg(0, 0.015, 1, 0.105, 0.6, duration - 0.16, 0.6, 0.04, 0, rate: :audio)
-end
-
 MOUTH = Csound::Bus.new(:mouth)
-SAW, SQUARE, PULSE = 0, 10, 2
+SAW, SQUARE, PULSE = :saw, :square, :pulse
 
 # One tone of a mass, sent to the mouth filter with only a trace heard
 # directly. Its pitch wavers slightly so the mass never settles into a chord.
 # It holds its level, then fades out over `fade` seconds.
-MassTone = Csound::Instrument.new(:mass_tone, :pitch, :dynamic, wave: SAW, fade: 0.4) do |note|
-  frequency = Csound.pch(note.pitch) * (opcode(:jitter, 0.004, 0.5, 2, rate: :control) + 1)
-  envelope = linseg(0, 0.015, 1, 0.105, 0.6, note.duration - 0.12 - note.fade, 0.6, note.fade, 0, rate: :audio)
-  sound = opcode(:vco2, 1, frequency, note.wave, 0.15) * envelope * note.dynamic
+MassTone = Csound::Instrument.new(:mass_tone, :pitch, :dynamic, wave: SAW, fade: 0.4, structural: [:wave]) do |note|
+  frequency = Csound.pch(note.pitch) * (jitter(0.004, 0.5, 2, rate: :control) + 1)
+  envelope = envelope(note.duration, attack: 0.015, decay: 0.105, sustain: 0.6, release: note.fade)
+  sound = vco(1, frequency, waveform: note.wave, pulse_width: 0.15) * envelope * note.dynamic
   send_to MOUTH, sound
   out sound * 0.08, sound * 0.08
 end
@@ -41,11 +35,11 @@ def drift(rate) = opcode(:lfo, 0.04, rate, rate: :control) + 1
 # "ksh": a bright k, then a long sh over a low, open body.
 KSh = Csound::Instrument.new(:ksh) do |note|
   mass = receive_from(MOUTH)
-  burst = opcode(:butbp, mass, 1_800, 2_500) * expseg(1, 0.06, 0.001, rate: :audio) * 2
+  burst = bandpass(mass, 1_800, 2_500) * expseg(1, 0.06, 0.001, rate: :audio) * 2
   sides = [0.13, 0.17].map do |rate|
-    sh = opcode(:buthp, mass, 1_600)
-    body = opcode(:butlp, mass, 450 * drift(rate * 0.7)) + opcode(:butbp, mass, 1_000 * drift(rate * 0.9), 700) * 0.5
-    opcode(:butbp, sh, 2_800 * drift(rate), 2_000) + opcode(:butbp, sh, 4_600 * drift(rate * 1.3), 1_500) * 0.5 +
+    sh = highpass(mass, 1_600)
+    body = lowpass(mass, 450 * drift(rate * 0.7)) + bandpass(mass, 1_000 * drift(rate * 0.9), 700) * 0.5
+    bandpass(sh, 2_800 * drift(rate), 2_000) + bandpass(sh, 4_600 * drift(rate * 1.3), 1_500) * 0.5 +
       body * 0.25
   end
   out (sides[0] + burst) * 3.6, (sides[1] + burst) * 3.6
@@ -55,11 +49,11 @@ end
 # together, as when air is voiced through the k shape.
 KVoiced = Csound::Instrument.new(:k_voiced) do |note|
   mass = receive_from(MOUTH)
-  burst = opcode(:butbp, mass, 2_000, 1_500) * expseg(1, 0.05, 0.001, rate: :audio) * 2
+  burst = bandpass(mass, 2_000, 1_500) * expseg(1, 0.05, 0.001, rate: :audio) * 2
   sides = [0.11, 0.16].map do |rate|
-    murmur = opcode(:butbp, mass, 250 * drift(rate), 100)
-    pinch = opcode(:butbp, mass, 1_900 * drift(rate * 1.2), 150) + opcode(:butbp, mass, 2_150 * drift(rate * 0.8), 150)
-    opcode(:butlp, murmur * 1.6 + pinch, 3_000)
+    murmur = bandpass(mass, 250 * drift(rate), 100)
+    pinch = bandpass(mass, 1_900 * drift(rate * 1.2), 150) + bandpass(mass, 2_150 * drift(rate * 0.8), 150)
+    lowpass(murmur * 1.6 + pinch, 3_000)
   end
   out (sides[0] + burst) * 1.5, (sides[1] + burst) * 1.5
 end
@@ -67,20 +61,20 @@ end
 # "tee": a short t, then a held ee.
 TEe = Csound::Instrument.new(:t_ee) do |note|
   mass = receive_from(MOUTH)
-  burst = opcode(:butbp, mass, 4_000, 3_000) * expseg(1, 0.03, 0.001, rate: :audio) * 2
+  burst = bandpass(mass, 4_000, 3_000) * expseg(1, 0.03, 0.001, rate: :audio) * 2
   sides = [0.12, 0.19].map do |rate|
-    opcode(:butbp, mass, 270 * drift(rate), 90) * 1.2 + opcode(:butbp, mass, 2_290 * drift(rate * 1.1), 160) +
-      opcode(:butbp, mass, 3_010 * drift(rate * 0.9), 220) * 0.7
+    bandpass(mass, 270 * drift(rate), 90) * 1.2 + bandpass(mass, 2_290 * drift(rate * 1.1), 160) +
+      bandpass(mass, 3_010 * drift(rate * 0.9), 220) * 0.7
   end
   out (sides[0] + burst) * 3.1, (sides[1] + burst) * 3.1
 end
 
 Buzz = Csound::Instrument.new(:buzz, :pitch, :dynamic, position: 0.5) do |note|
   frequency = Csound.pch(note.pitch)
-  source = opcode(:vco2, 1, frequency, 10) * 0.6 + opcode(:vco2, 1, frequency * 0.998, 10) * 0.4
-  body = opcode(:moogladder, source, min(frequency * 6, 12_000), 0.3)
-  left, right = pan2(body * HOLD.(self, note.duration) * note.dynamic * 1.6, note.position)
-  out left, right
+  source = vco(1, frequency, waveform: SQUARE) * 0.6 + vco(1, frequency * 0.998, waveform: SQUARE) * 0.4
+  body = ladder(source, min(frequency * 6, 12_000), 0.3)
+  shape = envelope(note.duration, attack: 0.015, decay: 0.105, sustain: 0.6, release: 0.04)
+  out body * shape * note.dynamic * 1.6, pan: note.position
 end
 
 # A chord tone that starts inside the mass: wavering and sent through the
@@ -89,52 +83,48 @@ end
 # tone has its own life: `beat` detunes a second oscillator by that many Hz,
 # and `sweep` is where its filter heads (as a multiple of its frequency).
 Emerge = Csound::Instrument.new(:emerge, :pitch, :dynamic, :emerge,
-  wave: SAW, fade: 0.15, beat: 0.3, sweep: 6, position: 0.5) do |note|
+  wave: SAW, fade: 0.15, beat: 0.3, sweep: 6, position: 0.5, structural: [:wave]) do |note|
   waver = linseg(0.004, note.emerge, 0.0005, note.duration - note.emerge, 0.0005)
   base = Csound.pch(note.pitch)
-  frequency = base * (opcode(:jitter, 1, 0.5, 2, rate: :control) * waver + 1)
+  frequency = base * (jitter(1, 0.5, 2, rate: :control) * waver + 1)
   rest = note.duration - note.emerge
   envelope = linseg(0, 0.015, 1, 0.105, 0.6, note.emerge - 0.12, 0.6,
     rest - note.fade, 0.8, note.fade, 0, rate: :audio)
-  source = opcode(:vco2, 1, frequency, note.wave, 0.3) * 0.6 + opcode(:vco2, 1, frequency + note.beat, 12) * 0.4
+  source = vco(1, frequency, waveform: note.wave, pulse_width: 0.3) * 0.6 +
+    vco(1, frequency + note.beat, waveform: :triangle) * 0.4
   cutoff = linseg(base * 1.5, note.emerge, base * 6, rest, base * note.sweep)
-  bright = opcode(:butlp, source, min(cutoff, 10_000))
+  bright = lowpass(source, min(cutoff, 10_000))
   inside = linseg(1, note.emerge, 0, rest, 0)
   sound = bright * envelope * note.dynamic
   send_to MOUTH, sound * inside
-  left, right = pan2(sound * (1 - inside * 0.85) * 1.8, note.position)
-  out left, right
+  out sound * (1 - inside * 0.85) * 1.8, pan: note.position
 end
 
 Bassoon = Csound::Instrument.new(:bassoon, :pitch, :dynamic, position: 0.4, tremolo: 0, speed: 14, fade: 0.06) do |note|
   frequency = Csound.pch(note.pitch)
   envelope = linseg(0, 0.025, 1, note.duration - 0.025 - note.fade, 0.8, note.fade, 0, rate: :audio)
-  source = opcode(:vco2, 1, frequency)
-  body = opcode(:butbp, source, 480, 160) + opcode(:butbp, source, 1_150, 300) * 0.5 +
-    opcode(:butlp, source, 900) * 0.4
-  tremolo = opcode(:lfo, note.tremolo * 0.5, note.speed) + 1 - note.tremolo * 0.5
-  left, right = pan2(body * envelope * tremolo * note.dynamic * 1.3, note.position)
-  out left, right
+  source = vco(1, frequency)
+  body = bandpass(source, 480, 160) + bandpass(source, 1_150, 300) * 0.5 + lowpass(source, 900) * 0.4
+  tremolo = lfo(note.tremolo * 0.5, note.speed) + 1 - note.tremolo * 0.5
+  out body * envelope * tremolo * note.dynamic * 1.3, pan: note.position
 end
 
 Pluck = Csound::Instrument.new(:pluck, :pitch, :dynamic, position: 0.6) do |note|
   frequency = Csound.pch(note.pitch)
   envelope = expseg(0.001, 0.004, 1, note.duration - 0.004, 0.001, rate: :audio)
   cutoff = expseg(min(frequency * 14, 14_000), note.duration, frequency * 1.2)
-  source = opcode(:vco2, 1, frequency, 2, 0.2)
-  sound = opcode(:moogladder, source, cutoff, 0.4) * envelope * note.dynamic * 1.6
-  left, right = pan2(sound, note.position)
-  out left, right
+  source = vco(1, frequency, waveform: PULSE, pulse_width: 0.2)
+  sound = ladder(source, cutoff, 0.4) * envelope * note.dynamic * 1.6
+  out sound, pan: note.position
 end
 
 Flutter = Csound::Instrument.new(:flutter, :pitch, :dynamic, :speed, position: 0.5, fade: 0.055) do |note|
   frequency = Csound.pch(note.pitch)
   envelope = linseg(0, 0.018, 1, note.duration - 0.018 - note.fade, 0.8, note.fade, 0, rate: :audio)
-  flutter = opcode(:lfo, 0.4, linseg(note.speed, note.duration, note.speed * 1.35)) + 0.6
-  source = opcode(:vco2, 1, frequency, 10) * 0.6 + opcode(:vco2, 1, frequency * 0.997) * 0.4
-  sound = opcode(:moogladder, source, min(frequency * 5, 14_000), 0.2) * envelope * flutter * note.dynamic
-  left, right = pan2(sound, note.position)
-  out left, right
+  flutter = lfo(0.4, linseg(note.speed, note.duration, note.speed * 1.35)) + 0.6
+  source = vco(1, frequency, waveform: SQUARE) * 0.6 + vco(1, frequency * 0.997) * 0.4
+  sound = ladder(source, min(frequency * 5, 14_000), 0.2) * envelope * flutter * note.dynamic
+  out sound, pan: note.position
 end
 
 OO, AH, EH, EE = VowelPercussion::VOWELS

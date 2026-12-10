@@ -64,6 +64,16 @@ class ScoreTest < Minitest::Test
     assert_equal [1.0, 3.5, 0.0], @score.map(&:at)
   end
 
+  def test_sections_can_use_the_score_as_their_receiver
+    @score.note(@instrument, at: 1, duration: 2, frequency: 440)
+    instrument = @instrument
+    @score.section do
+      note instrument, at: 0.5, duration: 1, frequency: 440
+    end
+
+    assert_equal [1.0, 3.5], @score.map(&:at)
+  end
+
   def test_tempo_map_converts_beats_and_note_durations_to_seconds
     score = Csound::Score.new
     score.tempo(0 => 100, 12 => 100, 18 => 40, 19 => 100)
@@ -134,6 +144,33 @@ class ScoreTest < Minitest::Test
     assert_equal [0.5, 100.0, 200.0], note.fields
     assert_includes note.definition.body, "rand p4"
     assert_includes note.definition.body, "reson a1, p5, 10.0"
+  end
+
+  def test_named_opcodes_envelopes_waveforms_and_panned_output
+    instrument = Csound::Instrument.new(:voice, :frequency, :position) do |note|
+      source = vco(0.1, note.frequency, waveform: :triangle)
+      filtered = lowpass(bandpass(source, note.frequency, 120), 4_000)
+      shaped = filtered * envelope(note.duration, attack: 0.01, decay: 0.08, sustain: 0.6, release: 0.03)
+      out shaped, pan: note.position
+    end
+    note = @score.note(instrument, at: 0, duration: 1, frequency: 440, position: 0.25).to_a.last
+
+    assert_includes note.definition.body, "vco2 0.1, p4, 12.0"
+    assert_match(/butbp a\d+, p4, 120\.0/, note.definition.body)
+    assert_match(/butlp a\d+, 4000\.0/, note.definition.body)
+    assert_match(/linseg 0\.0, 0\.01, 1\.0, 0\.08, 0\.6, [iak]\d+, 0\.6, 0\.03, 0\.0/, note.definition.body)
+    assert_match(/pan2 a\d+, p5/, note.definition.body)
+    assert_match(/out a\d+, a\d+/, note.definition.body)
+    assert_equal [440.0, 0.25], note.fields
+  end
+
+  def test_vco_rejects_unknown_waveform_names
+    instrument = Csound::Instrument.new(:voice) do |_note|
+      out vco(0.1, 440, waveform: :violin)
+    end
+
+    error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1) }
+    assert_match(/unknown vco waveform/, error.message)
   end
 
   def test_ruby_cannot_compare_values_that_are_sent_to_csound

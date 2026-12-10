@@ -105,48 +105,48 @@ score.note(NoisyPizz, at: 1, duration: 0.39, pitch: 6.03, end_band: 500)
 score.note(NoisyPizz, at: 1.4, duration: 0.39, pitch: 6.00, end_band: 1000)
 score.note(NoisyPizz, at: 1.7, duration: 4, pitch: 9.04, end_band: 200)
 
-score.section do |section|
-  section.note(Tremolando, at: 0, duration: 2, low_pitch: 8.01, high_pitch: 8.04)
-  section.note(Tremolando, at: 2.6, duration: 1, low_pitch: 7.11, high_pitch: 8.03)
-  section.note(Tremolando, at: 3.5, duration: 0.6, low_pitch: 8.02, high_pitch: 8.10)
-  section.note(Tremolando, at: 4, duration: 1.6, low_pitch: 6.06, high_pitch: 8.09)
-  section.note(Tremolo, at: 2, duration: 0.7, pitch: 8.00)
-  section.note(Tremolo, at: 5, duration: 1.4, pitch: 6.06)
-  section.note(Tremolo, at: 5, duration: 1.4, pitch: 8.09)
+score.section do
+  note(Tremolando, at: 0, duration: 2, low_pitch: 8.01, high_pitch: 8.04)
+  note(Tremolando, at: 2.6, duration: 1, low_pitch: 7.11, high_pitch: 8.03)
+  note(Tremolando, at: 3.5, duration: 0.6, low_pitch: 8.02, high_pitch: 8.10)
+  note(Tremolando, at: 4, duration: 1.6, low_pitch: 6.06, high_pitch: 8.09)
+  note(Tremolo, at: 2, duration: 0.7, pitch: 8.00)
+  note(Tremolo, at: 5, duration: 1.4, pitch: 6.06)
+  note(Tremolo, at: 5, duration: 1.4, pitch: 8.09)
 end
 
-score.section do |section|
+score.section do
   at = 0.0
   [[2, 10.08], *[9.09, 8.10, 7.11, 7.00, 6.01].map { [0.4, _1] }, [0.7, 5.02]].each do |duration, pitch|
-    section.note(Strings, at:, duration:, pitch:)
+    note(Strings, at:, duration:, pitch:)
     at += duration
   end
-  section.note(Reverb, at: 0, duration: 7)
+  note(Reverb, at: 0, duration: 7)
 
   at = 4.5
   [[2, 10.08], *[9.09, 8.10, 7.11, 7.00, 6.01].map { [0.3, _1] }, [0.5, 5.02]].each do |duration, pitch|
-    section.note(BrighterStrings, at:, duration:, pitch:)
+    note(BrighterStrings, at:, duration:, pitch:)
     at += duration
   end
 
   at = 8.0
   [10.08, 9.09, 8.10, 7.11, 7.00, 6.01].each do |pitch|
-    section.note(Pulse, at:, duration: 0.4, pitch:)
+    note(Pulse, at:, duration: 0.4, pitch:)
     at += 0.4
   end
-  section.note(Pulse, at:, duration: 2, pitch: 5.02)
-  section.note(Tremolo, at: 10.7, duration: 1.2, pitch: 7.06)
-  section.note(Tremolo, at: 10.7, duration: 1.2, pitch: 8.04)
-  section.note(Tremolo, at: 10.7, duration: 2, pitch: 9.07)
-  section.note(Tremolando, at: 11.7, duration: 1.7, low_pitch: 7.06, high_pitch: 8.04)
+  note(Pulse, at:, duration: 2, pitch: 5.02)
+  note(Tremolo, at: 10.7, duration: 1.2, pitch: 7.06)
+  note(Tremolo, at: 10.7, duration: 1.2, pitch: 8.04)
+  note(Tremolo, at: 10.7, duration: 2, pitch: 9.07)
+  note(Tremolando, at: 11.7, duration: 1.7, low_pitch: 7.06, high_pitch: 8.04)
 end
 
-score.section do |section|
-  section.note(LongStrings, at: 0, duration: 2, pitch: 6.01)
-  section.note(LateReverb, at: 0, duration: 9.5)
-  section.note(LongStrings, at: 2, duration: 1.2, pitch: 5.02)
-  section.note(LongStrings, at: 3, duration: 1.2, pitch: 6.10)
-  section.note(LongStrings, at: 4, duration: 4, pitch: 5.11)
+score.section do
+  note(LongStrings, at: 0, duration: 2, pitch: 6.01)
+  note(LateReverb, at: 0, duration: 9.5)
+  note(LongStrings, at: 2, duration: 1.2, pitch: 5.02)
+  note(LongStrings, at: 3, duration: 1.2, pitch: 6.10)
+  note(LongStrings, at: 4, duration: 4, pitch: 5.11)
 end
 
 if ARGV.include?("--play")

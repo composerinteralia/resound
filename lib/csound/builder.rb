@@ -5,6 +5,7 @@ module Csound
   class Builder
     # `fields` are the paths of the note values the body uses as p4, p5, ...
     Definition = Data.define(:body, :tables, :fields, :buses)
+    VCO_WAVEFORMS = { saw: 0, pulse: 2, square: 10, triangle: 12 }.freeze
 
     def build(note, &block)
       instance_exec(note, &block)
@@ -46,8 +47,11 @@ module Csound
       outputs == 1 ? results.first : results
     end
 
-    def out(*signals)
+    def out(*signals, pan: nil)
       raise ArgumentError, "out needs at least one signal" if signals.empty?
+      raise ArgumentError, "pan: requires exactly one signal" if pan && signals.size != 1
+
+      signals = pan2(signals.first, pan) if pan
 
       @lines << "out #{signals.map { |s| argument(s) }.join(', ')}"
       @output = true
@@ -82,14 +86,35 @@ module Csound
     def expseg(*points, rate: :control) = opcode(:expseg, *points, rate:)
     def linen(amplitude, rise, duration, decay, rate: :control) = opcode(:linen, amplitude, rise, duration, decay, rate:)
     def oscil(amplitude, frequency, table, phase = 0, rate: :audio) = opcode(:oscil, amplitude, frequency, table, phase, rate:)
+    def poscil(amplitude, frequency, phase = 0, rate: :audio) = opcode(:poscil, amplitude, frequency, phase, rate:)
     def oscil1(delay, amplitude, duration, table) = opcode(:oscil1, delay, amplitude, duration, table, rate: :control)
+    def vco(amplitude, frequency, waveform: :saw, pulse_width: nil, rate: :audio)
+      mode = if waveform.is_a?(Symbol)
+        VCO_WAVEFORMS.fetch(waveform) { raise ArgumentError, "unknown vco waveform: #{waveform.inspect}" }
+      else
+        waveform
+      end
+      arguments = [amplitude, frequency, mode]
+      arguments << pulse_width unless pulse_width.nil?
+      opcode(:vco2, *arguments, rate:)
+    end
+
+    def lfo(amplitude, frequency, rate: :audio) = opcode(:lfo, amplitude, frequency, rate:)
+    def jitter(amplitude, frequency, deviation, rate: :control) = opcode(:jitter, amplitude, frequency, deviation, rate:)
     def reson(signal, frequency, bandwidth, scale = 0) = opcode(:reson, signal, frequency, bandwidth, scale)
     def balance(signal, comparator) = opcode(:balance, signal, comparator)
+    def bandpass(signal, frequency, bandwidth, rate: :audio) = opcode(:butbp, signal, frequency, bandwidth, rate:)
+    def lowpass(signal, frequency, rate: :audio) = opcode(:butlp, signal, frequency, rate:)
+    def highpass(signal, frequency, rate: :audio) = opcode(:buthp, signal, frequency, rate:)
+    def ladder(signal, frequency, resonance, rate: :audio) = opcode(:moogladder, signal, frequency, resonance, rate:)
     def noise(amplitude) = opcode(:rand, amplitude)
     def buzz(amplitude, frequency, harmonics, table) = opcode(:buzz, amplitude, frequency, harmonics, table)
     def mpulse(amplitude, interval) = opcode(:mpulse, amplitude, interval)
     def nreverb(signal, time, high_frequency_diffusion) = opcode(:nreverb, signal, time, high_frequency_diffusion)
     def pan2(signal, position) = opcode(:pan2, signal, position, outputs: 2)
+    def envelope(duration, attack:, decay:, sustain:, release:, peak: 1, rate: :audio)
+      linseg(0, attack, peak, decay, sustain, duration - attack - decay - release, sustain, release, 0, rate:)
+    end
     def min(*values) = opcode(:min, *values, rate: rate_of(values))
     def max(*values) = opcode(:max, *values, rate: rate_of(values))
 
