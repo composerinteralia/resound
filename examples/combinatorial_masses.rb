@@ -4,8 +4,8 @@
 # The masses follow dissolving_masses.rb; the coda turns the row into
 # vowel percussion and then four independent trichordal arrays.
 #
-#   ruby examples/combinatorial_masses.rb       # renders combinatorial_masses.wav
-#   ruby examples/combinatorial_masses.rb --play # plays through your audio device
+#   ruby examples/combinatorial_masses.rb            # plays through your audio device
+#   ruby examples/combinatorial_masses.rb --render   # renders combinatorial_masses.wav
 #
 require_relative "../lib/csound"
 require_relative "instruments/vowel_tick"

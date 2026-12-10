@@ -4,8 +4,8 @@
 # combinatorial partners I3, P6 and I9, so adjacent hexachords complete
 # aggregates. A percussive line carries R0 as rhythm and register alone.
 #
-#   ruby examples/serial_study.rb          # renders serial_study.wav
-#   ruby examples/serial_study.rb --play   # plays through your audio device
+#   ruby examples/serial_study.rb            # plays through your audio device
+#   ruby examples/serial_study.rb --render   # renders serial_study.wav
 #
 require_relative "../lib/csound"
 

@@ -1,7 +1,7 @@
 # Noise, translated from Noise.csd.
 #
-#   ruby examples/noise.rb          # renders noise.wav
-#   ruby examples/noise.rb --play   # plays through your audio device
+#   ruby examples/noise.rb            # plays through your audio device
+#   ruby examples/noise.rb --render   # renders noise.wav
 #
 require_relative "../lib/csound"
 

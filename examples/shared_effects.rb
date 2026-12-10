@@ -1,7 +1,7 @@
 # The same off-scale phrase dry, with stereo echoes, and in a huge reverb.
 #
-#   ruby examples/shared_effects.rb          # renders shared_effects.wav
-#   ruby examples/shared_effects.rb --play   # plays through your audio device
+#   ruby examples/shared_effects.rb            # plays through your audio device
+#   ruby examples/shared_effects.rb --render   # renders shared_effects.wav
 #
 require_relative "../lib/csound"
 

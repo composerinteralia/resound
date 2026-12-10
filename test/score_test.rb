@@ -211,17 +211,17 @@ class ScoreTest < Minitest::Test
 
   def test_runner_chooses_output_and_mode_from_the_command_line
     default = Csound::Runner.new(@score, argv: [], program: "examples/piece.rb")
-    assert_equal ["piece.wav", false, false], [default.output, default.play?, default.verbose?]
+    assert_equal ["piece.wav", false, false], [default.output, default.render?, default.verbose?]
 
-    given = Csound::Runner.new(@score, path: "named.wav", argv: ["--verbose"], program: "piece.rb")
-    assert_equal ["named.wav", true], [given.output, given.verbose?]
+    rendered = Csound::Runner.new(@score, path: "named.wav", argv: ["--render", "--verbose"], program: "piece.rb")
+    assert_equal ["named.wav", true, true], [rendered.output, rendered.render?, rendered.verbose?]
 
-    overridden = Csound::Runner.new(@score, path: "named.wav", argv: ["-o", "take2.wav", "--play"], program: "piece.rb")
-    assert_equal ["take2.wav", true], [overridden.output, overridden.play?]
+    overridden = Csound::Runner.new(@score, path: "named.wav", argv: ["-o", "take2.wav"], program: "piece.rb")
+    assert_equal ["take2.wav", true], [overridden.output, overridden.render?]
 
     _, stderr = capture_subprocess_io do
-      assert_raises(SystemExit) { Csound::Runner.new(@score, argv: ["--plya"], program: "piece.rb") }
+      assert_raises(SystemExit) { Csound::Runner.new(@score, argv: ["--rendr"], program: "piece.rb") }
     end
-    assert_match(/invalid option: --plya/, stderr)
+    assert_match(/invalid option: --rendr/, stderr)
   end
 end

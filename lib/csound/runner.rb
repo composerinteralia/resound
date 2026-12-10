@@ -4,9 +4,9 @@ module Csound
   # Decides from command-line arguments whether to play a score or render it,
   # so a piece can end with `score.run`:
   #
-  #   ruby piece.rb                  # renders piece.wav in the current directory
+  #   ruby piece.rb                  # plays through the audio device
+  #   ruby piece.rb --render         # renders piece.wav in the current directory
   #   ruby piece.rb -o take2.wav     # renders to another file
-  #   ruby piece.rb --play           # plays through the audio device
   #   ruby piece.rb --verbose        # either, printing Csound's messages
   class Runner
     attr_reader :output
@@ -14,7 +14,7 @@ module Csound
     def initialize(score, path: nil, argv: ARGV, program: $PROGRAM_NAME)
       @score = score
       @output = path || "#{File.basename(program, ".*")}.wav"
-      @play = false
+      @render = false
       @verbose = false
 
       parser = parser(program)
@@ -25,16 +25,16 @@ module Csound
     end
 
     def run
-      if play?
-        @score.play(verbose: verbose?)
-      else
+      if render?
         path = @score.render(output, verbose: verbose?)
         puts path
         path
+      else
+        @score.play(verbose: verbose?)
       end
     end
 
-    def play? = @play
+    def render? = @render
 
     def verbose? = @verbose
 
@@ -43,8 +43,12 @@ module Csound
     def parser(program)
       OptionParser.new do |options|
         options.banner = "Usage: ruby #{File.basename(program)} [options]"
-        options.on("-o", "--output PATH", "Render to PATH (default: #{@output})") { |path| @output = path }
-        options.on("-p", "--play", "Play through the audio device instead of rendering") { @play = true }
+        options.separator "Plays through the audio device unless told to render."
+        options.on("-r", "--render", "Render to #{@output} instead of playing") { @render = true }
+        options.on("-o", "--output PATH", "Render to PATH instead of playing") do |path|
+          @output = path
+          @render = true
+        end
         options.on("-v", "--verbose", "Print Csound's messages and each note as it starts") { @verbose = true }
         options.on("-h", "--help", "Show this help") do
           puts options

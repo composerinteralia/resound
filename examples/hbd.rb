@@ -1,7 +1,7 @@
 # HBD
 #
-#   ruby examples/hbd.rb          # renders hbd.wav
-#   ruby examples/hbd.rb --play   # plays through your audio device
+#   ruby examples/hbd.rb            # plays through your audio device
+#   ruby examples/hbd.rb --render   # renders hbd.wav
 #
 # Note times and durations below are in beats. The tempo map converts them
 # to seconds, including the gradual slowdown from beat 12 to beat 18.

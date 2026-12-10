@@ -1,7 +1,7 @@
 # Composition
 #
-#   ruby examples/composition.rb          # renders composition.wav
-#   ruby examples/composition.rb --play   # plays through your audio device
+#   ruby examples/composition.rb            # plays through your audio device
+#   ruby examples/composition.rb --render   # renders composition.wav
 #
 # Add --verbose to either to print Csound's messages and each note as it
 # starts.

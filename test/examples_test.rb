@@ -19,7 +19,7 @@ class ExamplesTest < Minitest::Test
 
       assert_equal 8, examples.length
       examples.each do |example|
-        output, status = Open3.capture2e(RbConfig.ruby, example, chdir: directory)
+        output, status = Open3.capture2e(RbConfig.ruby, example, "--render", chdir: directory)
         assert status.success?, "#{File.basename(example)} failed:\n#{output}"
 
         wave = File.join(directory, "#{File.basename(example, ".rb")}.wav")

@@ -3,8 +3,8 @@ require_relative "../lib/csound"
 # "Daisy Bell" (Harry Dacre, 1892), sung by the computer, inspired by the 1961
 # Bell Labs version by Max Mathews, et al.
 #
-#   ruby examples/daisy.rb          # renders daisy.wav
-#   ruby examples/daisy.rb --play   # plays through your audio device
+#   ruby examples/daisy.rb            # plays through your audio device
+#   ruby examples/daisy.rb --render   # renders daisy.wav
 
 score = Csound::Score.new(sample_rate: 44_100, ksmps: 16, channels: 2)
 SINE = score.table(8192, 10, 1)
