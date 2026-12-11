@@ -121,6 +121,24 @@ class RenderingTest < Minitest::Test
     end
   end
 
+  def test_lead_in_plays_silence_before_the_engine_clock_starts
+    Dir.mktmpdir do |directory|
+      path = File.join(directory, "lead_in.wav")
+      engine = Csound::Engine.new(["-W", "-f", %Q(--output="#{path}")], lead_in: 0.25)
+      assert_equal 0.0, engine.time
+
+      engine.schedule(Csound::Note.build(TONE, at: 0, duration: 0.1, frequency: 440, amplitude: 0.2))
+      engine.perform_until(0.1)
+      engine.close
+      rate, samples = read_wave(path)
+
+      lead_in = (0.25 * rate).round
+      assert_in_delta 0.35, samples.length.fdiv(rate), 0.001
+      assert silent?(samples[0...lead_in]), "expected silence through the lead-in"
+      assert_operator samples[lead_in...].map(&:abs).max, :>, 0.1
+    end
+  end
+
   def test_pch_matches_csound_cps2pch
     engine = Csound::Engine.offline(File::NULL)
     [5.0, 6.11, 8.0, 8.06, 8.09, 10.09, 11.07].each do |pitch|

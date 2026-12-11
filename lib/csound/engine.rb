@@ -20,15 +20,26 @@ module Csound
       new(["-W", "-f", %Q(--output="#{path}")], **settings)
     end
 
+    # Csound's CoreAudio output fills a buffer sized for `--iobufsamps`
+    # frames, but writes as many as the device asks for. Bluetooth devices
+    # refuse Csound's default of 128 and ask for 256 or more, which overruns
+    # the buffer and corrupts memory, so this asks for enough for any device.
+    REALTIME_BUFFERS = ["--iobufsamps=1024", "--hardwarebufsamps=2048"].freeze
+
+    # Seconds of silence played when a realtime engine starts, before its
+    # clock starts at 0. Bluetooth speakers take a moment to start sounding
+    # once audio arrives, which would otherwise swallow the first notes.
+    LEAD_IN = 0.5
+
     def self.realtime(**settings)
-      new(["-odac"], **settings)
+      new(["-odac", *REALTIME_BUFFERS], lead_in: LEAD_IN, **settings)
     end
 
     # With `verbose: true`, Csound's own messages are printed to $stderr as it
     # runs (drawings of tables, warnings, and the overall amplitudes at the
     # end), along with a line for each note as it starts, showing its
     # instrument and parameters.
-    def initialize(options, sample_rate: 48_000, ksmps: 32, channels: 1, verbose: false)
+    def initialize(options, sample_rate: 48_000, ksmps: 32, channels: 1, verbose: false, lead_in: 0)
       [sample_rate, ksmps, channels].each do |value|
         raise ArgumentError, "engine settings must be positive integers" unless value.is_a?(Integer) && value.positive?
       end
@@ -55,6 +66,9 @@ module Csound
       ].each { |option| check!(@api.csoundSetOption(@csound, option), "setting #{option}") }
       check!(@api.csoundStart(@csound), "starting performance")
       print_messages
+      @origin = 0
+      perform_until(lead_in)
+      @origin = @api.csoundGetCurrentTimeSamples(@csound)
     rescue StandardError
       close
       raise
@@ -83,8 +97,9 @@ module Csound
       @api.csoundEvalCode(@csound, code)
     end
 
+    # Seconds since the engine started, not counting its lead-in.
     def time
-      @api.csoundGetCurrentTimeSamples(@csound).fdiv(sample_rate)
+      (@api.csoundGetCurrentTimeSamples(@csound) - @origin).fdiv(sample_rate)
     end
 
     def perform_cycle
