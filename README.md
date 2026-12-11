@@ -202,6 +202,7 @@ ruby examples/live.rb             # Plays notes directly with Instrument#play
 ruby examples/composition.rb      # A larger composition
 ruby examples/hbd.rb              # A familiar tune
 ruby examples/daisy.rb            # A computer sings "Daisy Bell", after Max Mathews
+ruby examples/orchestra.rb        # The opening of Mozart's Symphony No. 25 on a synthesized orchestra
 ruby examples/noise.rb            # A piece with a few sections
 ruby examples/shared_effects.rb   # Selective reverb and delay sends
 ```
