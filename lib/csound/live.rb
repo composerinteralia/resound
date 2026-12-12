@@ -5,7 +5,7 @@ module Csound
   # queued and handed to Csound from that thread, so Csound is only ever
   # touched by one thread.
   #
-  # Instrument#play uses a shared session (Live.default) that starts on first
+  # Instrument.play uses a shared session (Live.default) that starts on first
   # use, so most code never needs to create one.
   class Live
     @lock = Mutex.new

@@ -1,11 +1,15 @@
 require_relative "../lib/csound"
 
 # A filtered sawtooth that slides from one frequency to another.
-Glide = Csound::Instrument.new(:glide, :from, :to, amplitude: 0.08) do |note|
-  envelope = linseg(0, 0.05, note.amplitude, note.duration - 0.25, note.amplitude, 0.2, 0, rate: :audio)
-  frequency = expseg(note.from, note.duration, note.to)
-  saw = opcode(:vco2, 1, frequency)
-  out_all opcode(:moogladder, saw, frequency * 6, 0.5) * envelope
+class Glide < Csound::Instrument
+  parameters :from, :to, amplitude: 0.08
+
+  def define(note)
+    envelope = linseg(0, 0.05, note.amplitude, note.duration - 0.25, note.amplitude, 0.2, 0, rate: :audio)
+    frequency = expseg(note.from, note.duration, note.to)
+    saw = opcode(:vco2, 1, frequency)
+    out_all opcode(:moogladder, saw, frequency * 6, 0.5) * envelope
+  end
 end
 
 Glide.play(from: 97, to: 141, duration: 3)

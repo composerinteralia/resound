@@ -1,6 +1,7 @@
 module Csound
-  # A Csound function table, built with one of Csound's GEN routines. Scores
-  # usually create these with Score#table, the equivalent of an `f` statement.
+  # A Csound function table, built with one of Csound's GEN routines:
+  # `Table.new(4096, 10, 1, 0.5)` is like the `f` statement
+  # `f n 0 4096 10 1 .5`. It is created in Csound when a note first uses it.
   class Table
     @count = 0
     def self.next_name

@@ -76,7 +76,7 @@ module Csound
 
     # Starts a note `at` seconds after the engine's current time.
     def schedule(note, at: note.at)
-      number = compile(note.definition, note.instrument.name)
+      number = compile(note.definition, note.instrument.label)
       fields = note.fields.map { |field| field.is_a?(Table) ? define(field) : field }
       parameters = [number, at, note.duration, *fields].map(&:to_f)
       @api.csoundEvent(@csound, INSTR_EVENT, parameters.pack("d*"), parameters.size, 0)
@@ -132,7 +132,7 @@ module Csound
     private
 
     # Each definition (one per note shape) becomes a Csound instrument named
-    # after the Ruby instrument and numbered (e.g. `pizz_3`), so Csound's
+    # after the Ruby instrument and numbered (e.g. `Pizz_3`), so Csound's
     # messages say which instrument is playing.
     def compile(definition, instrument)
       @instruments.fetch(definition) do
@@ -159,7 +159,7 @@ module Csound
 
     def announce_later(note, start)
       values = note.parameters.filter_map { |name, value| "#{name}=#{format_value(value)}" unless value.nil? }
-      line = ["note", "%8.3f" % start, note.instrument.name, "duration=#{format_value(note.duration)}", *values].join("  ")
+      line = ["note", "%8.3f" % start, note.instrument.label, "duration=#{format_value(note.duration)}", *values].join("  ")
       index = @announcements.bsearch_index { |entry| entry[0] > start } || @announcements.size
       @announcements.insert(index, [start, line])
     end

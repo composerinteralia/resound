@@ -3,7 +3,7 @@ require_relative "test_helper"
 
 class ScoreTest < Minitest::Test
   def setup
-    @instrument = TONE
+    @instrument = Tone
     @score = Csound::Score.new
   end
 
@@ -12,7 +12,7 @@ class ScoreTest < Minitest::Test
     @score.note(@instrument, at: 0, duration: 1, frequency: 440, amplitude: 0.1)
 
     assert_equal [[2.0, 0.5, 880.0, 0.2], [0.0, 1.0, 440.0, 0.1]],
-      @score.map { |note| [note.at, note.duration, note[:frequency], note[:amplitude]] }
+      @score.notes.map { |note| [note.at, note.duration, note[:frequency], note[:amplitude]] }
     assert_equal 2.5, @score.duration
   end
 
@@ -38,7 +38,7 @@ class ScoreTest < Minitest::Test
       assert_raises(ArgumentError, overrides.inspect) { @score.note(@instrument, **parameters) }
     end
 
-    assert_equal 0, @score.count
+    assert_equal 0, @score.notes.count
   end
 
   def test_rejects_an_invalid_instrument
@@ -61,7 +61,7 @@ class ScoreTest < Minitest::Test
     end
     @score.note(@instrument, at: 0, duration: 1, frequency: 440)
 
-    assert_equal [1.0, 3.5, 0.0], @score.map(&:at)
+    assert_equal [1.0, 3.5, 0.0], @score.notes.map(&:at)
   end
 
   def test_sections_can_use_the_score_as_their_receiver
@@ -71,17 +71,27 @@ class ScoreTest < Minitest::Test
       note instrument, at: 0.5, duration: 1, frequency: 440
     end
 
-    assert_equal [1.0, 3.5], @score.map(&:at)
+    assert_equal [1.0, 3.5], @score.notes.map(&:at)
+  end
+
+  def test_csound_score_builds_a_score_with_itself_as_the_receiver
+    score = Csound.score(sample_rate: 44_100, ksmps: 10) do
+      note Tone, at: 1, duration: 2, frequency: 440
+      section { note Tone, at: 0.5, duration: 1, frequency: 440 }
+    end
+
+    assert_instance_of Csound::Score, score
+    assert_equal [1.0, 3.5], score.notes.map(&:at)
   end
 
   def test_tempo_map_converts_beats_and_note_durations_to_seconds
     score = Csound::Score.new
     score.tempo(0 => 100, 12 => 100, 18 => 40, 19 => 100)
-    score.note(TONE, at: 12, duration: 6, frequency: 440)
-    score.note(TONE, at: 18, duration: 1, frequency: 440)
-    score.note(TONE, at: 19, duration: 1, frequency: 440)
+    score.note(Tone, at: 12, duration: 6, frequency: 440)
+    score.note(Tone, at: 18, duration: 1, frequency: 440)
+    score.note(Tone, at: 19, duration: 1, frequency: 440)
 
-    notes = score.to_a
+    notes = score.notes
     assert_in_delta 7.2, notes[0].at, 1e-12
     assert_in_delta 6.3, notes[0].duration, 1e-12
     assert_in_delta 13.5, notes[1].at, 1e-12
@@ -105,18 +115,23 @@ class ScoreTest < Minitest::Test
     end
     assert_match(/cannot be combined with a tempo map/, error.message)
     @score.note(@instrument, at: 0, duration: 1, frequency: 440)
-    assert_equal 0, @score.first.at
-    assert_equal 0.5, @score.first.duration
+    assert_equal 0, @score.notes.first.at
+    assert_equal 0.5, @score.notes.first.duration
   end
 
-  def test_notes_share_a_definition_unless_their_shape_or_structural_values_differ
-    table = @score.table(16_384, 10, 1)
-    instrument = Csound::Instrument.new(:test, :pitch, reverb: nil, voices: 1, structural: [:voices]) do |note|
-      signal = oscil(0.1 / note.voices, Csound.pch(note.pitch), table)
-      signal = nreverb(signal, note.duration, 0) if note.reverb
-      out signal, signal
+  def test_notes_share_a_definition_unless_their_shape_or_exact_parameters_differ
+    table = Csound.table(16_384, 10, 1)
+    instrument = Class.new(Csound::Instrument) do
+      parameters :pitch, reverb: nil
+      exact_parameters voices: 1
+
+      define_method(:define) do |note|
+        signal = (1..note.voices).map { oscil(0.1 / note.voices, Csound.pch(note.pitch), table) }.reduce(:+)
+        signal = nreverb(signal, note.duration, 0) if note.reverb
+        out signal, signal
+      end
     end
-    note = ->(**values) { @score.note(instrument, at: 0, duration: 1, **values).to_a.last }
+    note = ->(**values) { @score.note(instrument, at: 0, duration: 1, **values).notes.last }
 
     dry = note.(pitch: 8.09)
     assert_same dry.definition, note.(pitch: 7.00).definition
@@ -135,11 +150,15 @@ class ScoreTest < Minitest::Test
   end
 
   def test_sends_only_the_values_an_instrument_uses
-    instrument = Csound::Instrument.new(:test, :formants, :amplitude) do |note|
-      source = opcode(:rand, note.amplitude)
-      out note.formants.first(2).map { |formant| reson(source, formant, 10) }.reduce(:+)
+    instrument = Class.new(Csound::Instrument) do
+      parameters :formants, :amplitude
+
+      def define(note)
+        source = opcode(:rand, note.amplitude)
+        out note.formants.first(2).map { |formant| reson(source, formant, 10) }.reduce(:+)
+      end
     end
-    note = @score.note(instrument, at: 0, duration: 1, formants: [100, 200, 300], amplitude: 0.5).to_a.last
+    note = @score.note(instrument, at: 0, duration: 1, formants: [100, 200, 300], amplitude: 0.5).notes.last
 
     assert_equal [0.5, 100.0, 200.0], note.fields
     assert_includes note.definition.body, "rand p4"
@@ -147,13 +166,17 @@ class ScoreTest < Minitest::Test
   end
 
   def test_named_opcodes_envelopes_waveforms_and_panned_output
-    instrument = Csound::Instrument.new(:voice, :frequency, :position) do |note|
-      source = vco(0.1, note.frequency, waveform: :triangle)
-      filtered = lowpass(bandpass(source, note.frequency, 120), 4_000)
-      shaped = filtered * envelope(note.duration, attack: 0.01, decay: 0.08, sustain: 0.6, release: 0.03)
-      out shaped, pan: note.position
+    instrument = Class.new(Csound::Instrument) do
+      parameters :frequency, :position
+
+      def define(note)
+        source = vco(0.1, note.frequency, waveform: :triangle)
+        filtered = lowpass(bandpass(source, note.frequency, 120), 4_000)
+        shaped = filtered * envelope(note.duration, attack: 0.01, decay: 0.08, sustain: 0.6, release: 0.03)
+        out shaped, pan: note.position
+      end
     end
-    note = @score.note(instrument, at: 0, duration: 1, frequency: 440, position: 0.25).to_a.last
+    note = @score.note(instrument, at: 0, duration: 1, frequency: 440, position: 0.25).notes.last
 
     assert_includes note.definition.body, "vco2 0.1, p4, 12.0"
     assert_match(/butbp a\d+, p4, 120\.0/, note.definition.body)
@@ -165,8 +188,8 @@ class ScoreTest < Minitest::Test
   end
 
   def test_vco_rejects_unknown_waveform_names
-    instrument = Csound::Instrument.new(:voice) do |_note|
-      out vco(0.1, 440, waveform: :violin)
+    instrument = Class.new(Csound::Instrument) do
+      def define(_note) = out(vco(0.1, 440, waveform: :violin))
     end
 
     error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1) }
@@ -174,12 +197,14 @@ class ScoreTest < Minitest::Test
   end
 
   def test_pch_converts_numeric_pitch_parameters_without_special_declarations
-    instrument = Csound::Instrument.new(:tone, :pitch) do |note|
-      out_all poscil(0.1, pch(note.pitch))
+    instrument = Class.new(Csound::Instrument) do
+      parameters :pitch
+
+      def define(note) = out_all(poscil(0.1, pch(note.pitch)))
     end
     @score.note(instrument, at: 0, duration: 1, pitch: 8.061)
     @score.note(instrument, at: 1, duration: 1, pitch: 8.01)
-    detuned, next_note = @score.to_a
+    detuned, next_note = @score.notes
 
     assert_same detuned.definition, next_note.definition
     assert_equal [8.061], detuned.fields
@@ -188,25 +213,62 @@ class ScoreTest < Minitest::Test
   end
 
   def test_pch_rejects_malformed_and_unrepresentable_note_names
-    instrument = Csound::Instrument.new(:tone, :pitch) do |note|
-      out_all poscil(0.1, pch(note.pitch))
+    instrument = Class.new(Csound::Instrument) do
+      parameters :pitch
+
+      def define(note) = out_all(poscil(0.1, pch(note.pitch)))
     end
 
     ["H4", "A4+10", "C9999"].each do |pitch|
       error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1, pitch:) }
       assert_includes error.message, pitch.inspect
     end
-    assert_equal 0, @score.count
+    assert_equal 0, @score.notes.count
   end
 
   def test_ruby_cannot_compare_values_that_are_sent_to_csound
-    instrument = Csound::Instrument.new(:test, :pitch) do |note|
-      out oscil(0.1, note.pitch > 9 ? 880 : 440, 0)
+    instrument = Class.new(Csound::Instrument) do
+      parameters :pitch, :voices
+
+      def define(note)
+        out oscil(0.1, note.pitch > 9 ? 880 : 440, 0)
+      end
     end
 
-    error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1, pitch: 8) }
+    error = assert_raises(ArgumentError) { @score.note(instrument, at: 0, duration: 1, pitch: 8, voices: 2) }
     assert_match(/note\.pitch is only known when the note plays/, error.message)
-    assert_match(/structural:/, error.message)
+    assert_match(/declare :pitch with exact_parameters/, error.message)
+
+    # With a number on the left, Ruby compares through Signal#coerce.
+    looping = Class.new(instrument) do
+      def define(note) = out((1..note.voices).sum { oscil(0.1, 440, 0) })
+    end
+    error = assert_raises(ArgumentError) { @score.note(looping, at: 0, duration: 1, pitch: 8, voices: 2) }
+    assert_match(/note\.voices is only known when the note plays/, error.message)
+  end
+
+  def test_subclasses_inherit_parameters_and_compile_separately
+    base = Class.new(Csound::Instrument) do
+      parameters :frequency, amplitude: 0.1
+
+      def define(note) = out(oscil(note.amplitude * level, note.frequency, 0))
+      def level = 1
+    end
+    quieter = Class.new(base) do
+      parameters position: 0.5
+
+      def level = 0.5
+    end
+
+    loud = @score.note(base, at: 0, duration: 1, frequency: 440).notes.last
+    quiet = @score.note(quieter, at: 0, duration: 1, frequency: 440, position: 0).notes.last
+    error = assert_raises(ArgumentError) { @score.note(base, at: 0, duration: 1, frequency: 440, position: 0) }
+    assert_match(/does not accept position/, error.message)
+    assert_raises(ArgumentError) { @score.note(quieter, at: 0, duration: 1) }
+
+    refute_same loud.definition, quiet.definition
+    assert_match(/= p4 \* 0\.5/, quiet.definition.body)
+    assert_raises(ArgumentError) { Csound::Note.build(Csound::Instrument, at: 0, duration: 1) }
   end
 
   def test_runner_chooses_output_and_mode_from_the_command_line

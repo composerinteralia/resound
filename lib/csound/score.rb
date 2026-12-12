@@ -1,12 +1,9 @@
 module Csound
   class Score
-    include Enumerable
-
     # Settings correspond to a CSD's sr, ksmps, and nchnls.
     def initialize(sample_rate: 48_000, ksmps: 32, channels: 1)
       @settings = { sample_rate:, ksmps:, channels: }
       @notes = []
-      @tables = []
       @offset = 0.0
       @tempo = nil
     end
@@ -18,12 +15,6 @@ module Csound
 
       @tempo = Tempo.new(points)
       self
-    end
-
-    # A function table for this score's instruments, like an `f` statement:
-    # `score.table(4096, 10, 1, 0.5)` is `f n 0 4096 10 1 .5`.
-    def table(size, gen, *arguments)
-      Table.new(size, gen, *arguments).tap { |table| @tables << table }
     end
 
     # Adds a note. Times are in seconds; every other keyword is a parameter
@@ -62,8 +53,9 @@ module Csound
       @offset = previous
     end
 
-    def each(&)
-      @notes.each(&)
+    # The notes added so far, in the order they were added.
+    def notes
+      @notes.dup.freeze
     end
 
     def duration
@@ -116,7 +108,6 @@ module Csound
     end
 
     def perform(engine)
-      @tables.each { |table| engine.define(table) }
       @notes.each { |note| engine.schedule(note, at: start_time(note)) }
       engine.perform_until(duration)
     ensure

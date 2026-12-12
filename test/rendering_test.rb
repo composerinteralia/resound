@@ -3,10 +3,18 @@ require "pathname"
 require_relative "test_helper"
 
 class RenderingTest < Minitest::Test
+  class Waveform < Csound::Instrument
+    parameters :frequency, table: nil, vibrato: nil
+
+    def define(note)
+      out opcode(:oscil, 0.1, note.frequency, note.table)
+    end
+  end
+
   def test_renders_note_timing_frequency_and_amplitude
     score = Csound::Score.new
-    score.note(TONE, at: 0.25, duration: 0.125, frequency: 880, amplitude: 0.2)
-    score.note(TONE, at: 0.05025, duration: 0.1, frequency: 440, amplitude: 0.4)
+    score.note(Tone, at: 0.25, duration: 0.125, frequency: 880, amplitude: 0.2)
+    score.note(Tone, at: 0.05025, duration: 0.1, frequency: 440, amplitude: 0.4)
 
     Dir.mktmpdir do |directory|
       path = Pathname.new(directory).join("a score with spaces.wav")
@@ -31,8 +39,8 @@ class RenderingTest < Minitest::Test
 
   def test_overlapping_instruments_are_summed_and_renders_are_repeatable
     score = Csound::Score.new
-    score.note(TONE, at: 0, duration: 0.1, frequency: 440, amplitude: 0.1)
-    score.note(TONE, at: 0, duration: 0.1, frequency: 440, amplitude: 0.2)
+    score.note(Tone, at: 0, duration: 0.1, frequency: 440, amplitude: 0.1)
+    score.note(Tone, at: 0, duration: 0.1, frequency: 440, amplitude: 0.2)
 
     Dir.mktmpdir do |directory|
       first = File.join(directory, "first.wav")
@@ -48,14 +56,18 @@ class RenderingTest < Minitest::Test
 
   def test_shared_bus_carries_audio_into_another_instrument
     bus = Csound::Bus.new(:test_reverb)
-    source = Csound::Instrument.new(:source) do
-      signal = opcode(:poscil, 0.2, 440)
-      send_to bus, signal
-      out signal, signal
+    source = Class.new(Csound::Instrument) do
+      define_method(:define) do |_note|
+        signal = opcode(:poscil, 0.2, 440)
+        send_to bus, signal
+        out signal, signal
+      end
     end
-    effect = Csound::Instrument.new(:effect) do
-      signal = opcode(:reverb, receive_from(bus), 0.2)
-      out signal, signal
+    effect = Class.new(Csound::Instrument) do
+      define_method(:define) do |_note|
+        signal = opcode(:reverb, receive_from(bus), 0.2)
+        out signal, signal
+      end
     end
     score = Csound::Score.new(channels: 2)
     score.note(source, at: 0, duration: 0.1)
@@ -73,11 +85,11 @@ class RenderingTest < Minitest::Test
 
   def test_reports_csound_compilation_errors_and_can_render_afterwards
     score = Csound::Score.new
-    score.note(TONE, at: 0, duration: 0.02, frequency: 440)
+    score.note(Tone, at: 0, duration: 0.02, frequency: 440)
 
     Dir.mktmpdir do |directory|
       path = File.join(directory, "note.wav")
-      broken = Csound::Instrument.new(:broken) { out opcode(:nonexistent_opcode, 1) }
+      broken = Class.new(Csound::Instrument) { def define(_note) = out(opcode(:nonexistent_opcode, 1)) }
       invalid = Csound::Score.new.note(broken, at: 0, duration: 0.02)
       error = assert_raises(Csound::Error) { invalid.render(path) }
       assert_match(/compilation/, error.message)
@@ -90,13 +102,9 @@ class RenderingTest < Minitest::Test
 
   def test_verbose_rendering_prints_each_note_as_it_starts
     score = Csound::Score.new
-    wave = score.table(1024, 10, 1)
-    waveform = Csound::Instrument.new(:waveform, :frequency, table: nil, vibrato: nil) do |note|
-      out opcode(:oscil, 0.1, note.frequency, note.table)
-    end
-
-    score.note(TONE, at: 0.05, duration: 0.02, frequency: 660, amplitude: 0.2)
-    score.note(waveform, at: 0, duration: 0.02, table: wave, frequency: 440)
+    wave = Csound.table(1024, 10, 1)
+    score.note(Tone, at: 0.05, duration: 0.02, frequency: 660, amplitude: 0.2)
+    score.note(Waveform, at: 0, duration: 0.02, table: wave, frequency: 440)
 
     _, messages = capture_io do
       Dir.mktmpdir { |directory| score.render(File.join(directory, "note.wav"), verbose: true) }
@@ -104,15 +112,15 @@ class RenderingTest < Minitest::Test
 
     notes = messages.lines.grep(/\Anote /)
     assert_equal 2, notes.size
-    assert_match(/\Anote +0\.000  waveform  duration=0\.02  frequency=440  table=ftable \d+$/, notes[0])
-    assert_match(/\Anote +0\.050  tone  duration=0\.02  frequency=660  amplitude=0\.2$/, notes[1])
+    assert_match(/\Anote +0\.000  RenderingTest::Waveform  duration=0\.02  frequency=440  table=ftable \d+$/, notes[0])
+    assert_match(/\Anote +0\.050  Tone  duration=0\.02  frequency=660  amplitude=0\.2$/, notes[1])
     refute_match(/alloc|SECTION|M:/, messages)
     assert_match(/overall amps: +0\.2\d+/, messages)
   end
 
   def test_reports_unwritable_output_paths
     score = Csound::Score.new
-    score.note(TONE, at: 0, duration: 0.02, frequency: 440)
+    score.note(Tone, at: 0, duration: 0.02, frequency: 440)
 
     Dir.mktmpdir do |directory|
       path = File.join(directory, "missing", "note.wav")
@@ -127,7 +135,7 @@ class RenderingTest < Minitest::Test
       engine = Csound::Engine.new(["-W", "-f", %Q(--output="#{path}")], lead_in: 0.25)
       assert_equal 0.0, engine.time
 
-      engine.schedule(Csound::Note.build(TONE, at: 0, duration: 0.1, frequency: 440, amplitude: 0.2))
+      engine.schedule(Csound::Note.build(Tone, at: 0, duration: 0.1, frequency: 440, amplitude: 0.2))
       engine.perform_until(0.1)
       engine.close
       rate, samples = read_wave(path)
@@ -151,8 +159,10 @@ class RenderingTest < Minitest::Test
   end
 
   def test_pch_renders_note_names_and_csound_pitches_in_the_same_score
-    instrument = Csound::Instrument.new(:sine, :pitch) do |note|
-      out_all poscil(0.1, pch(note.pitch))
+    instrument = Class.new(Csound::Instrument) do
+      parameters :pitch
+
+      def define(note) = out_all(poscil(0.1, pch(note.pitch)))
     end
     score = Csound::Score.new
     ["A", 8.09, "F#4+10c", 8.061, "Bb3-7.5c"].each_with_index do |pitch, index|
@@ -176,10 +186,14 @@ class RenderingTest < Minitest::Test
   end
 
   def test_stereo_output_pans_each_channel
-    table = Csound::Table.new(16_384, 10, 1)
-    panned = Csound::Instrument.new(:panned, :position) do |note|
-      left, right = pan2(oscil(0.5, 440, table), note.position)
-      out left, right
+    table = Csound.table(16_384, 10, 1)
+    panned = Class.new(Csound::Instrument) do
+      parameters :position
+
+      define_method(:define) do |note|
+        left, right = pan2(oscil(0.5, 440, table), note.position)
+        out left, right
+      end
     end
     score = Csound::Score.new(channels: 2)
     score.note(panned, at: 0, duration: 0.1, position: 0)
@@ -217,7 +231,7 @@ class RenderingTest < Minitest::Test
 
   def test_rejects_output_paths_that_csound_cannot_represent
     score = Csound::Score.new
-    score.note(TONE, at: 0, duration: 0.02, frequency: 440)
+    score.note(Tone, at: 0, duration: 0.02, frequency: 440)
 
     ['a "quoted" score.wav', 'a\\score.wav', "a\0score.wav"].each do |path|
       assert_raises(ArgumentError) { score.render(path) }

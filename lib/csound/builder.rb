@@ -1,16 +1,11 @@
 module Csound
-  # Runs an instrument's block and records the Csound opcodes it uses. Note
-  # values the block receives are mostly placeholders (see Instrument), so
-  # one definition serves every note with the same shape.
+  # Records the Csound opcodes an instrument's `define` uses. Note values
+  # `define` receives are mostly placeholders (see Instrument), so one
+  # definition serves every note with the same shape.
   class Builder
     # `fields` are the paths of the note values the body uses as p4, p5, ...
     Definition = Data.define(:body, :tables, :fields, :buses)
     VCO_WAVEFORMS = { saw: 0, pulse: 2, square: 10, triangle: 12 }.freeze
-
-    def build(note, &block)
-      instance_exec(note, &block)
-      definition
-    end
 
     def initialize
       @lines = []

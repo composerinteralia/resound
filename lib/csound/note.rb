@@ -1,6 +1,6 @@
 module Csound
   class Note
-    # What an instrument's block receives: `note.duration`, plus each
+    # What an instrument's `define` receives: `note.duration`, plus each
     # parameter by name (`note.pitch`) or with `note[:pitch]`. Numbers are
     # placeholders for the values each note sends to Csound.
     class Parameters
@@ -27,8 +27,8 @@ module Csound
     attr_reader :instrument, :at, :duration, :parameters, :definition, :fields
 
     def self.build(instrument, at:, duration:, **values)
-      unless instrument.is_a?(Instrument)
-        raise ArgumentError, "instrument must be a Csound::Instrument"
+      unless instrument.is_a?(Class) && instrument < Instrument
+        raise ArgumentError, "instrument must be a subclass of Csound::Instrument"
       end
 
       at = time(at, "at")
@@ -37,7 +37,7 @@ module Csound
       raise ArgumentError, "duration must be positive" unless duration.positive?
       raise ArgumentError, "note end time must be finite" unless (at + duration).finite?
 
-      new(instrument, at, duration, instrument.parameters(values))
+      new(instrument, at, duration, instrument.note_values(values))
     end
 
     def self.time(value, name)

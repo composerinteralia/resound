@@ -37,6 +37,28 @@ module Csound
   end
   private_class_method :named_pitch
 
+  # A function table, like an `f` statement: `Csound.table(4096, 10, 1, 0.5)`
+  # is `f n 0 4096 10 1 .5`. Shorthand for Table.new.
+  def self.table(size, gen, *arguments) = Table.new(size, gen, *arguments)
+
+  # A new Score, with the block run inside it so it can call `note`,
+  # `section`, and `tempo` directly:
+  #
+  #   Csound.score(channels: 2) do
+  #     note(Tone, at: 0, duration: 1, frequency: 440)
+  #   end.run
+  #
+  # A block that takes an argument is passed the score instead.
+  def self.score(**settings, &block)
+    score = Score.new(**settings)
+    if block&.arity == 0
+      score.instance_exec(&block)
+    elsif block
+      yield score
+    end
+    score
+  end
+
   def self.literal(value)
     unless value.is_a?(Numeric) && value.real? && value.finite? && value.to_f.finite?
       raise ArgumentError, "Csound values must be finite real numbers, not #{value.inspect}"
